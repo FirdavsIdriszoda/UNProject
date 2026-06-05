@@ -1,0 +1,99 @@
+@page "/organizer"
+@attribute [Authorize(Roles = "Organizer,Admin")]
+@inject ApiClient Api
+
+<PageTitle>Панель организатора</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>Мои мероприятия</h1>
+    <a class="btn btn-primary" href="organizer/events/new">Создать мероприятие</a>
+</div>
+
+@if (_loading)
+{
+    <p>Загрузка...</p>
+}
+else if (_error is not null)
+{
+    <div class="alert alert-danger">@_error</div>
+}
+else if (_events.Count == 0)
+{
+    <p>У вас пока нет мероприятий.</p>
+}
+else
+{
+    <table class="table align-middle">
+        <thead>
+            <tr>
+                <th>Название</th>
+                <th>Начало (UTC)</th>
+                <th>Участников</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var e in _events)
+            {
+                <tr>
+                    <td>@e.Title</td>
+                    <td>@e.StartsAtUtc.ToString("g")</td>
+                    <td>@e.ConfirmedCount@(e.Capacity > 0 ? $" / {e.Capacity}" : "")</td>
+                    <td class="text-nowrap">
+                        <a class="btn btn-sm btn-outline-secondary" href="@($"organizer/events/{e.Id}/participants")">Участники</a>
+                        <a class="btn btn-sm btn-outline-primary" href="@($"organizer/events/{e.Id}")">Изменить</a>
+                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(e.Id)">Удалить</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthStateTask { get; set; } = default!;
+
+    private List<EventResponse> _events = new();
+    private bool _loading = true;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var state = await AuthStateTask;
+            var isAdmin = state.User.IsInRole("Admin");
+            var myId = state.User.FindFirst("sub")?.Value;
+
+            var all = await Api.GetEventsAsync();
+            _events = isAdmin
+                ? all
+                : all.Where(e => e.OrganizerId.ToString() == myId).ToList();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task DeleteAsync(Guid id)
+    {
+        try
+        {
+            await Api.DeleteEventAsync(id);
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}

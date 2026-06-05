@@ -1,0 +1,92 @@
+@page "/events"
+@inject ApiClient Api
+
+<PageTitle>Мероприятия</PageTitle>
+
+<h1>Мероприятия</h1>
+
+<div class="row mb-3">
+    <div class="col-md-6">
+        <div class="input-group">
+            <input class="form-control" placeholder="Поиск по названию"
+                   @bind="_search" @bind:event="oninput" @onkeyup="OnSearchKeyUp" />
+            <button class="btn btn-primary" @onclick="LoadAsync">Найти</button>
+        </div>
+    </div>
+</div>
+
+@if (_loading)
+{
+    <p>Загрузка...</p>
+}
+else if (_error is not null)
+{
+    <div class="alert alert-danger">@_error</div>
+}
+else if (_events.Count == 0)
+{
+    <p>Мероприятия не найдены.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Название</th>
+                    <th>Начало (UTC)</th>
+                    <th>Место</th>
+                    <th>Свободно</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var e in _events)
+                {
+                    <tr>
+                        <td>@e.Title</td>
+                        <td>@e.StartsAtUtc.ToString("g")</td>
+                        <td>@e.Location</td>
+                        <td>@SeatsText(e)</td>
+                        <td><a class="btn btn-sm btn-outline-primary" href="@($"events/{e.Id}")">Подробнее</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<EventResponse> _events = new();
+    private string? _search;
+    private bool _loading = true;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _events = await Api.GetEventsAsync(_search);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OnSearchKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await LoadAsync();
+    }
+
+    private static string SeatsText(EventResponse e) =>
+        e.AvailableSeats < 0 ? "без ограничений" : $"{e.AvailableSeats} из {e.Capacity}";
+}

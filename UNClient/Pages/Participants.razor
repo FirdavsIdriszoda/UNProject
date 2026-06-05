@@ -1,0 +1,80 @@
+@page "/organizer/events/{Id:guid}/participants"
+@attribute [Authorize(Roles = "Organizer,Admin")]
+@inject ApiClient Api
+
+<PageTitle>Участники</PageTitle>
+
+<h1>Участники мероприятия</h1>
+<a class="btn btn-link px-0 mb-3" href="organizer">← К моим мероприятиям</a>
+
+@if (_loading)
+{
+    <p>Загрузка...</p>
+}
+else if (_error is not null)
+{
+    <div class="alert alert-danger">@_error</div>
+}
+else if (_participants.Count == 0)
+{
+    <p>На это мероприятие пока никто не записался.</p>
+}
+else
+{
+    <p>Всего заявок: @_participants.Count, подтверждённых: @_confirmedCount.</p>
+    <table class="table align-middle">
+        <thead>
+            <tr>
+                <th>Имя</th>
+                <th>Email</th>
+                <th>Статус</th>
+                <th>Дата заявки (UTC)</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var p in _participants)
+            {
+                <tr>
+                    <td>@p.FullName</td>
+                    <td>@p.Email</td>
+                    <td>@StatusText(p.Status)</td>
+                    <td>@p.CreatedAtUtc.ToString("g")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private List<ParticipantResponse> _participants = new();
+    private int _confirmedCount;
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _participants = await Api.GetParticipantsAsync(Id);
+            _confirmedCount = _participants.Count(p => p.Status == RegistrationStatus.Confirmed);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string StatusText(RegistrationStatus s) => s switch
+    {
+        RegistrationStatus.Confirmed => "подтверждена",
+        RegistrationStatus.Waitlisted => "лист ожидания",
+        RegistrationStatus.Cancelled => "отменена",
+        _ => s.ToString(),
+    };
+}

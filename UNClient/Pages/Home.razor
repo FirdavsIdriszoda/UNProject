@@ -1,0 +1,77 @@
+@page "/"
+
+<PageTitle>Регистрация на мероприятия</PageTitle>
+
+<section class="hero">
+    <div class="hero-body">
+        <h1>Регистрация на мероприятия — просто и быстро</h1>
+        <p class="hero-sub">
+            Находите мероприятия, бронируйте место в пару кликов и следите за статусом
+            своих заявок. Организаторам — удобная панель управления событиями и участниками.
+        </p>
+        <div class="hero-actions">
+            <a class="btn btn-light btn-lg" href="events">Смотреть мероприятия</a>
+            <AuthorizeView>
+                <NotAuthorized>
+                    <a class="btn btn-outline-light btn-lg" href="register">Создать аккаунт</a>
+                </NotAuthorized>
+                <Authorized>
+                    <a class="btn btn-outline-light btn-lg" href="my-tickets">Мои билеты</a>
+                </Authorized>
+            </AuthorizeView>
+        </div>
+    </div>
+</section>
+
+<AuthorizeView Roles="Organizer,Admin">
+    <div class="alert alert-primary d-flex justify-content-between align-items-center mt-4">
+        <span>Вы организатор — управляйте своими мероприятиями и списками участников.</span>
+        <a class="btn btn-primary btn-sm" href="organizer">Открыть панель</a>
+    </div>
+</AuthorizeView>
+
+<h2 class="section-title">Возможности</h2>
+<div class="row g-3">
+    @foreach (var f in Features)
+    {
+        <div class="col-12 col-md-6 col-lg-3">
+            <div class="feature-card h-100">
+                <div class="feature-icon">@f.Icon</div>
+                <h3>@f.Title</h3>
+                <p>@f.Text</p>
+            </div>
+        </div>
+    }
+</div>
+
+<h2 class="section-title">Как это работает</h2>
+<div class="row g-3">
+    @for (var i = 0; i < Steps.Length; i++)
+    {
+        <div class="col-12 col-md-4">
+            <div class="step-card h-100">
+                <span class="step-number">@(i + 1)</span>
+                <p>@Steps[i]</p>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private record Feature(string Icon, string Title, string Text);
+
+    private static readonly Feature[] Features =
+    {
+        new("🔎", "Поиск мероприятий", "Просматривайте список событий и ищите нужное по названию."),
+        new("⚡", "Быстрая регистрация", "Запись на мероприятие в один клик после входа в систему."),
+        new("⏳", "Лист ожидания", "Если мест нет — займёте очередь и получите место при отмене."),
+        new("🛠️", "Панель организатора", "Создавайте события и следите за списком участников."),
+    };
+
+    private static readonly string[] Steps =
+    {
+        "Зарегистрируйтесь или войдите в свой аккаунт.",
+        "Выберите мероприятие и отправьте заявку.",
+        "Следите за статусом заявки в разделе «Мои билеты».",
+    };
+}

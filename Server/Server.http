@@ -1,0 +1,78 @@
+@Server_HostAddress = http://localhost:5280
+@token = PASTE_JWT_FROM_LOGIN_RESPONSE
+
+### Регистрация организатора
+POST {{Server_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "organizer@example.com",
+  "fullName": "Иван Организатор",
+  "password": "Password123!",
+  "role": 1
+}
+
+### Регистрация участника
+POST {{Server_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "user@example.com",
+  "fullName": "Пётр Участник",
+  "password": "Password123!",
+  "role": 0
+}
+
+### Вход (скопируйте token в переменную @token выше)
+POST {{Server_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "organizer@example.com",
+  "password": "Password123!"
+}
+
+### Текущий пользователь
+GET {{Server_HostAddress}}/api/auth/me
+Authorization: Bearer {{token}}
+
+### Создать мероприятие (требует роль Organizer/Admin)
+POST {{Server_HostAddress}}/api/events
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Конференция .NET 2026",
+  "description": "Доклады по .NET 10 и Blazor",
+  "location": "Москва, IT-Hub",
+  "startsAtUtc": "2026-09-01T09:00:00Z",
+  "endsAtUtc": "2026-09-01T18:00:00Z",
+  "capacity": 100
+}
+
+### Список мероприятий (публично)
+GET {{Server_HostAddress}}/api/events
+
+### Поиск по названию
+GET {{Server_HostAddress}}/api/events?search=.NET
+
+### Одно мероприятие
+GET {{Server_HostAddress}}/api/events/PUT_EVENT_ID_HERE
+
+### Зарегистрироваться на мероприятие (от имени участника)
+POST {{Server_HostAddress}}/api/events/PUT_EVENT_ID_HERE/registrations
+Authorization: Bearer {{token}}
+
+### Мои билеты
+GET {{Server_HostAddress}}/api/registrations/me
+Authorization: Bearer {{token}}
+
+### Список участников (требует роль Organizer/Admin, только своё событие)
+GET {{Server_HostAddress}}/api/events/PUT_EVENT_ID_HERE/participants
+Authorization: Bearer {{token}}
+
+### Отменить заявку
+DELETE {{Server_HostAddress}}/api/registrations/PUT_REGISTRATION_ID_HERE
+Authorization: Bearer {{token}}
+
+###

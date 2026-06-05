@@ -1,0 +1,100 @@
+@page "/my-tickets"
+@attribute [Authorize]
+@inject ApiClient Api
+
+<PageTitle>Мои билеты</PageTitle>
+
+<h1>Мои билеты</h1>
+
+@if (_loading)
+{
+    <p>Загрузка...</p>
+}
+else if (_error is not null)
+{
+    <div class="alert alert-danger">@_error</div>
+}
+else if (_items.Count == 0)
+{
+    <p>У вас пока нет заявок. <a href="events">Выбрать мероприятие</a></p>
+}
+else
+{
+    <table class="table align-middle">
+        <thead>
+            <tr>
+                <th>Мероприятие</th>
+                <th>Начало (UTC)</th>
+                <th>Место</th>
+                <th>Статус</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var r in _items)
+            {
+                <tr>
+                    <td><a href="@($"events/{r.EventId}")">@r.EventTitle</a></td>
+                    <td>@r.EventStartsAtUtc.ToString("g")</td>
+                    <td>@r.EventLocation</td>
+                    <td>@StatusText(r.Status)</td>
+                    <td>
+                        @if (r.Status != RegistrationStatus.Cancelled)
+                        {
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => CancelAsync(r.Id)">
+                                Отменить
+                            </button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<RegistrationResponse> _items = new();
+    private bool _loading = true;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _items = await Api.GetMyRegistrationsAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task CancelAsync(Guid registrationId)
+    {
+        try
+        {
+            await Api.CancelRegistrationAsync(registrationId);
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private static string StatusText(RegistrationStatus s) => s switch
+    {
+        RegistrationStatus.Confirmed => "подтверждена",
+        RegistrationStatus.Waitlisted => "лист ожидания",
+        RegistrationStatus.Cancelled => "отменена",
+        _ => s.ToString(),
+    };
+}

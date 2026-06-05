@@ -1,0 +1,164 @@
+@page "/events/{Id:guid}"
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Мероприятие</PageTitle>
+
+@if (_loading)
+{
+    <p>Загрузка...</p>
+}
+else if (_event is null)
+{
+    <div class="alert alert-warning">Мероприятие не найдено.</div>
+}
+else
+{
+    <h1>@_event.Title</h1>
+    <p class="text-muted">Организатор: @_event.OrganizerName</p>
+
+    <dl class="row">
+        <dt class="col-sm-3">Начало (UTC)</dt>
+        <dd class="col-sm-9">@_event.StartsAtUtc.ToString("g")</dd>
+        <dt class="col-sm-3">Окончание (UTC)</dt>
+        <dd class="col-sm-9">@_event.EndsAtUtc.ToString("g")</dd>
+        <dt class="col-sm-3">Место</dt>
+        <dd class="col-sm-9">@_event.Location</dd>
+        <dt class="col-sm-3">Свободные места</dt>
+        <dd class="col-sm-9">@SeatsText(_event)</dd>
+    </dl>
+
+    <p>@_event.Description</p>
+
+    @if (_message is not null)
+    {
+        <div class="alert alert-info">@_message</div>
+    }
+    @if (_error is not null)
+    {
+        <div class="alert alert-danger">@_error</div>
+    }
+
+    <AuthorizeView>
+        <Authorized>
+            @if (_myRegistration is { Status: not RegistrationStatus.Cancelled })
+            {
+                <span class="badge bg-secondary me-2">Ваш статус: @StatusText(_myRegistration.Status)</span>
+                <button class="btn btn-outline-danger" @onclick="CancelAsync" disabled="@_busy">
+                    Отменить заявку
+                </button>
+            }
+            else
+            {
+                <button class="btn btn-primary" @onclick="RegisterAsync" disabled="@_busy">
+                    @(_busy ? "Отправка..." : "Зарегистрироваться")
+                </button>
+            }
+        </Authorized>
+        <NotAuthorized>
+            <a class="btn btn-primary" href="@($"login?returnUrl={Uri.EscapeDataString($"events/{Id}")}")">
+                Войдите, чтобы зарегистрироваться
+            </a>
+        </NotAuthorized>
+    </AuthorizeView>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private EventResponse? _event;
+    private RegistrationResponse? _myRegistration;
+    private bool _loading = true;
+    private bool _busy;
+    private string? _error;
+    private string? _message;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _event = await Api.GetEventAsync(Id);
+            await RefreshMyRegistrationAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task RefreshMyRegistrationAsync()
+    {
+        // Заявки доступны только авторизованным; для анонимов просто пропускаем.
+        try
+        {
+            var mine = await Api.GetMyRegistrationsAsync();
+            _myRegistration = mine.FirstOrDefault(r => r.EventId == Id);
+        }
+        catch (ApiException ex) when (ex.StatusCode == 401)
+        {
+            _myRegistration = null;
+        }
+    }
+
+    private async Task RegisterAsync()
+    {
+        _busy = true;
+        _error = _message = null;
+        try
+        {
+            var reg = await Api.RegisterForEventAsync(Id);
+            _message = reg.Status == RegistrationStatus.Confirmed
+                ? "Заявка подтверждена."
+                : "Мест нет — вы добавлены в лист ожидания.";
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task CancelAsync()
+    {
+        if (_myRegistration is null) return;
+        _busy = true;
+        _error = _message = null;
+        try
+        {
+            await Api.CancelRegistrationAsync(_myRegistration.Id);
+            _message = "Заявка отменена.";
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string SeatsText(EventResponse e) =>
+        e.AvailableSeats < 0 ? "без ограничений" : $"{e.AvailableSeats} из {e.Capacity}";
+
+    private static string StatusText(RegistrationStatus s) => s switch
+    {
+        RegistrationStatus.Confirmed => "подтверждена",
+        RegistrationStatus.Waitlisted => "лист ожидания",
+        RegistrationStatus.Cancelled => "отменена",
+        _ => s.ToString(),
+    };
+}

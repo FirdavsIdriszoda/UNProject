@@ -1,0 +1,100 @@
+@inject JwtAuthStateProvider AuthProvider
+@inject NavigationManager Navigation
+@using System.Security.Claims
+
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">
+            <span class="brand-mark">ER</span> EventReg
+        </a>
+        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+    </div>
+</div>
+
+<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
+    <nav class="nav flex-column flex-grow-1">
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Главная
+            </NavLink>
+        </div>
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="events">
+                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Мероприятия
+            </NavLink>
+        </div>
+
+        <AuthorizeView>
+            <Authorized>
+                <div class="nav-item px-3">
+                    <NavLink class="nav-link" href="my-tickets">
+                        <span class="bi bi-ticket-nav-menu" aria-hidden="true"></span> Мои билеты
+                    </NavLink>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        <AuthorizeView Roles="Organizer,Admin">
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="organizer">
+                    <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Панель организатора
+                </NavLink>
+            </div>
+        </AuthorizeView>
+    </nav>
+
+    <AuthorizeView>
+        <Authorized>
+            <div class="user-panel">
+                <a class="user-card" href="profile" title="Профиль">
+                    <span class="avatar">@Initials(context.User)</span>
+                    <span class="user-info">
+                        <span class="user-name">@DisplayName(context.User)</span>
+                        <span class="user-role">@RoleLabel(context.User)</span>
+                    </span>
+                </a>
+                <button class="logout-btn" @onclick="LogoutAsync">
+                    <span class="bi bi-logout-nav-menu" aria-hidden="true"></span> Выйти
+                </button>
+            </div>
+        </Authorized>
+        <NotAuthorized>
+            <div class="user-panel">
+                <a class="btn btn-light btn-sm w-100 mb-2" href="login">Вход</a>
+                <a class="btn btn-outline-light btn-sm w-100" href="register">Регистрация</a>
+            </div>
+        </NotAuthorized>
+    </AuthorizeView>
+</div>
+
+@code {
+    private bool collapseNavMenu = true;
+
+    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+
+    private void ToggleNavMenu() => collapseNavMenu = !collapseNavMenu;
+
+    private async Task LogoutAsync()
+    {
+        await AuthProvider.MarkUserAsLoggedOutAsync();
+        Navigation.NavigateTo("login");
+    }
+
+    private static string DisplayName(ClaimsPrincipal user) =>
+        string.IsNullOrWhiteSpace(user.Identity?.Name) ? "Пользователь" : user.Identity!.Name!;
+
+    private static string RoleLabel(ClaimsPrincipal user) =>
+        user.IsInRole("Admin") ? "Администратор"
+        : user.IsInRole("Organizer") ? "Организатор"
+        : "Участник";
+
+    private static string Initials(ClaimsPrincipal user)
+    {
+        var name = DisplayName(user);
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var letters = parts.Take(2).Select(p => char.ToUpperInvariant(p[0]));
+        return string.Concat(letters);
+    }
+}

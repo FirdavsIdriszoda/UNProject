@@ -1,0 +1,75 @@
+@page "/register"
+@inject ApiClient Api
+@inject JwtAuthStateProvider AuthProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Регистрация</PageTitle>
+
+<h1>Регистрация</h1>
+
+<div class="row">
+    <div class="col-md-6 col-lg-4">
+        <EditForm Model="_model" OnValidSubmit="SubmitAsync">
+            <DataAnnotationsValidator />
+
+            <div class="mb-3">
+                <label class="form-label">Имя</label>
+                <InputText class="form-control" @bind-Value="_model.FullName" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Email</label>
+                <InputText class="form-control" @bind-Value="_model.Email" autocomplete="username" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Пароль (минимум 8 символов)</label>
+                <InputText type="password" class="form-control" @bind-Value="_model.Password" autocomplete="new-password" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Роль</label>
+                <InputSelect class="form-select" @bind-Value="_model.Role">
+                    <option value="@UserRole.Participant">Участник</option>
+                    <option value="@UserRole.Organizer">Организатор</option>
+                </InputSelect>
+            </div>
+
+            @if (_error is not null)
+            {
+                <div class="alert alert-danger">@_error</div>
+            }
+
+            <button type="submit" class="btn btn-primary" disabled="@_busy">
+                @(_busy ? "Создание..." : "Зарегистрироваться")
+            </button>
+            <a class="btn btn-link" href="login">Уже есть аккаунт? Вход</a>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private readonly RegisterRequest _model = new();
+    private string? _error;
+    private bool _busy;
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var auth = await Api.RegisterAsync(_model);
+            await AuthProvider.MarkUserAsAuthenticatedAsync(auth.Token);
+            Navigation.NavigateTo("");
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

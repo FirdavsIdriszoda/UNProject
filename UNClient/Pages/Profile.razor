@@ -1,0 +1,184 @@
+@page "/profile"
+@attribute [Authorize]
+@inject ApiClient Api
+@inject JwtAuthStateProvider AuthProvider
+
+<PageTitle>Профиль</PageTitle>
+
+<h1 class="mb-4">Профиль</h1>
+
+@if (_loading)
+{
+    <p>Загрузка...</p>
+}
+else if (_me is null)
+{
+    <div class="alert alert-danger">@_loadError</div>
+}
+else
+{
+    <div class="profile-header mb-4">
+        <span class="avatar-lg">@Initials</span>
+        <div>
+            <div class="profile-name">@_me.FullName</div>
+            <div class="text-muted">@_me.Email</div>
+            <span class="badge bg-secondary mt-1">@RoleLabel</span>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-6">
+            <div class="card">
+                <div class="card-header">Личные данные</div>
+                <div class="card-body">
+                    <EditForm Model="_profile" OnValidSubmit="SaveProfileAsync">
+                        <DataAnnotationsValidator />
+
+                        <div class="mb-3">
+                            <label class="form-label">Email</label>
+                            <input class="form-control" value="@_me.Email" disabled />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Имя</label>
+                            <InputText class="form-control" @bind-Value="_profile.FullName" />
+                        </div>
+
+                        @if (_profileMessage is not null)
+                        {
+                            <div class="alert alert-success py-2">@_profileMessage</div>
+                        }
+                        @if (_profileError is not null)
+                        {
+                            <div class="alert alert-danger py-2">@_profileError</div>
+                        }
+
+                        <button type="submit" class="btn btn-primary" disabled="@_savingProfile">
+                            @(_savingProfile ? "Сохранение..." : "Сохранить")
+                        </button>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-6">
+            <div class="card">
+                <div class="card-header">Смена пароля</div>
+                <div class="card-body">
+                    <EditForm Model="_password" OnValidSubmit="ChangePasswordAsync">
+                        <div class="mb-3">
+                            <label class="form-label">Текущий пароль</label>
+                            <InputText type="password" class="form-control" @bind-Value="_password.CurrentPassword" autocomplete="current-password" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Новый пароль (минимум 8 символов)</label>
+                            <InputText type="password" class="form-control" @bind-Value="_password.NewPassword" autocomplete="new-password" />
+                        </div>
+
+                        @if (_passwordMessage is not null)
+                        {
+                            <div class="alert alert-success py-2">@_passwordMessage</div>
+                        }
+                        @if (_passwordError is not null)
+                        {
+                            <div class="alert alert-danger py-2">@_passwordError</div>
+                        }
+
+                        <button type="submit" class="btn btn-primary" disabled="@_savingPassword">
+                            @(_savingPassword ? "Сохранение..." : "Изменить пароль")
+                        </button>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private AuthResponse? _me;
+    private bool _loading = true;
+    private string? _loadError;
+
+    private readonly UpdateProfileRequest _profile = new();
+    private bool _savingProfile;
+    private string? _profileMessage;
+    private string? _profileError;
+
+    private readonly ChangePasswordRequest _password = new();
+    private bool _savingPassword;
+    private string? _passwordMessage;
+    private string? _passwordError;
+
+    private string Initials => string.Concat(
+        (_me?.FullName ?? "")
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Take(2)
+            .Select(p => char.ToUpperInvariant(p[0])));
+
+    private string RoleLabel => _me?.Role switch
+    {
+        UserRole.Admin => "Администратор",
+        UserRole.Organizer => "Организатор",
+        _ => "Участник",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _me = await Api.GetMeAsync();
+            _profile.FullName = _me.FullName;
+        }
+        catch (ApiException ex)
+        {
+            _loadError = ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SaveProfileAsync()
+    {
+        _savingProfile = true;
+        _profileMessage = _profileError = null;
+        try
+        {
+            var updated = await Api.UpdateProfileAsync(_profile);
+            // Имя меняется в токене — обновляем сессию, чтобы UI (меню) отобразил новое имя.
+            await AuthProvider.MarkUserAsAuthenticatedAsync(updated.Token);
+            _me = updated;
+            _profileMessage = "Профиль обновлён.";
+        }
+        catch (ApiException ex)
+        {
+            _profileError = ex.Message;
+        }
+        finally
+        {
+            _savingProfile = false;
+        }
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        _savingPassword = true;
+        _passwordMessage = _passwordError = null;
+        try
+        {
+            await Api.ChangePasswordAsync(_password);
+            _password.CurrentPassword = _password.NewPassword = string.Empty;
+            _passwordMessage = "Пароль изменён.";
+        }
+        catch (ApiException ex)
+        {
+            _passwordError = ex.Message;
+        }
+        finally
+        {
+            _savingPassword = false;
+        }
+    }
+}

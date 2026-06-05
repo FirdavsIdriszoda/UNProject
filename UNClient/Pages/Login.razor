@@ -1,0 +1,64 @@
+@page "/login"
+@inject ApiClient Api
+@inject JwtAuthStateProvider AuthProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Вход</PageTitle>
+
+<h1>Вход</h1>
+
+<div class="row">
+    <div class="col-md-6 col-lg-4">
+        <EditForm Model="_model" OnValidSubmit="SubmitAsync">
+            <DataAnnotationsValidator />
+
+            <div class="mb-3">
+                <label class="form-label">Email</label>
+                <InputText class="form-control" @bind-Value="_model.Email" autocomplete="username" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Пароль</label>
+                <InputText type="password" class="form-control" @bind-Value="_model.Password" autocomplete="current-password" />
+            </div>
+
+            @if (_error is not null)
+            {
+                <div class="alert alert-danger">@_error</div>
+            }
+
+            <button type="submit" class="btn btn-primary" disabled="@_busy">
+                @(_busy ? "Вход..." : "Войти")
+            </button>
+            <a class="btn btn-link" href="register">Нет аккаунта? Регистрация</a>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+
+    private readonly LoginRequest _model = new();
+    private string? _error;
+    private bool _busy;
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var auth = await Api.LoginAsync(_model);
+            await AuthProvider.MarkUserAsAuthenticatedAsync(auth.Token);
+            Navigation.NavigateTo(string.IsNullOrEmpty(ReturnUrl) ? "" : Uri.UnescapeDataString(ReturnUrl));
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

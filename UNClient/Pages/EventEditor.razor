@@ -1,0 +1,125 @@
+@page "/organizer/events/new"
+@page "/organizer/events/{Id:guid}"
+@attribute [Authorize(Roles = "Organizer,Admin")]
+@inject ApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsEdit ? "Редактирование" : "Новое мероприятие")</PageTitle>
+
+<h1>@(IsEdit ? "Редактирование мероприятия" : "Новое мероприятие")</h1>
+
+@if (_loading)
+{
+    <p>Загрузка...</p>
+}
+else
+{
+    <div class="row">
+        <div class="col-md-8 col-lg-6">
+            <EditForm Model="_model" OnValidSubmit="SubmitAsync">
+                <div class="mb-3">
+                    <label class="form-label">Название</label>
+                    <InputText class="form-control" @bind-Value="_model.Title" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Описание</label>
+                    <InputTextArea class="form-control" rows="4" @bind-Value="_model.Description" />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Место проведения</label>
+                    <InputText class="form-control" @bind-Value="_model.Location" />
+                </div>
+
+                <div class="row">
+                    <div class="col mb-3">
+                        <label class="form-label">Начало (UTC)</label>
+                        <InputDate Type="InputDateType.DateTimeLocal" class="form-control" @bind-Value="_model.StartsAtUtc" />
+                    </div>
+                    <div class="col mb-3">
+                        <label class="form-label">Окончание (UTC)</label>
+                        <InputDate Type="InputDateType.DateTimeLocal" class="form-control" @bind-Value="_model.EndsAtUtc" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label">Вместимость (0 — без ограничения)</label>
+                    <InputNumber class="form-control" @bind-Value="_model.Capacity" />
+                </div>
+
+                @if (_error is not null)
+                {
+                    <div class="alert alert-danger">@_error</div>
+                }
+
+                <button type="submit" class="btn btn-primary" disabled="@_busy">
+                    @(_busy ? "Сохранение..." : "Сохранить")
+                </button>
+                <a class="btn btn-link" href="organizer">Отмена</a>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    private bool IsEdit => Id is not null;
+    private EventFormModel _model = new();
+    private bool _loading;
+    private bool _busy;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (IsEdit)
+        {
+            _loading = true;
+            try
+            {
+                var e = await Api.GetEventAsync(Id!.Value);
+                _model = new EventFormModel
+                {
+                    Title = e.Title,
+                    Description = e.Description,
+                    Location = e.Location,
+                    StartsAtUtc = e.StartsAtUtc,
+                    EndsAtUtc = e.EndsAtUtc,
+                    Capacity = e.Capacity,
+                };
+            }
+            catch (ApiException ex)
+            {
+                _error = ex.Message;
+            }
+            finally
+            {
+                _loading = false;
+            }
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            if (IsEdit)
+                await Api.UpdateEventAsync(Id!.Value, _model);
+            else
+                await Api.CreateEventAsync(_model);
+
+            Navigation.NavigateTo("organizer");
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}
